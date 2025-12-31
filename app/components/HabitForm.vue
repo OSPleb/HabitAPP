@@ -8,6 +8,8 @@ const schema = z.object({
   habitView: z.boolean(),
 });
 
+const props = defineProps<{ isPremium?: boolean; habitsCount?: number }>();
+
 type Schema = z.output<typeof schema>;
 
 const formState = reactive<Schema>({
@@ -41,6 +43,7 @@ const { mutate: addHabit } = useMutation({
 });
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
+  if (!props.isPremium && (props.habitsCount || 0) >= 3) return;
   addHabit(event.data);
 }
 
@@ -73,7 +76,15 @@ const habitVisibilityMessage = computed(() => {
           <UToggle v-model="formState.habitView" />
         </div>
       </UFormGroup>
-      <button type="submit" class="button bg-green-500 px-2.5 py-3 font-semibold text-black/80 outline-none hover:bg-green-400">Add Habit</button>
+      <p v-if="!isPremium && (habitsCount || 0) >= 3" class="rounded-xl bg-yellow-500/10 p-3 text-xs text-yellow-200">
+        Free accounts can keep three habits. Upgrade locally to preview unlimited creation.
+      </p>
+      <button
+        type="submit"
+        class="button bg-green-500 px-2.5 py-3 font-semibold text-black/80 outline-none hover:bg-green-400"
+        :disabled="!isPremium && (habitsCount || 0) >= 3">
+        Add Habit
+      </button>
     </UForm>
   </div>
 </template>

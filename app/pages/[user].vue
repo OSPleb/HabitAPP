@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { format, isSameDay, parseISO, subDays } from 'date-fns';
+
 const { session } = useUserSession();
 const login = useRoute().params.user as string;
 const isMyProfile = computed(() => session.value?.user?.login === login);
@@ -15,6 +17,36 @@ const { data: myHabits } = useQuery({
   enabled: isMyProfile.value,
 });
 
+const today = new Date();
+const yesterday = subDays(today, 1);
+const { isPremium, calmMode, maxGraceDays, graceDaysLeft, togglePremium, toggleCalmMode, useGraceDay } = usePremiumClient();
+const queryCache = useQueryCache();
+
+const { mutate: saveGraceDay } = useMutation({
+  mutation: (habit: Habit) => {
+    const updated = Array.from(new Set([...(habit.completeDays || []), format(yesterday, 'yyyy-MM-dd')]));
+    return $fetch(`/api/habits/${habit.id}`, {
+      method: 'PATCH',
+      body: {
+        completeDays: updated,
+      },
+    });
+  },
+  async onSuccess() {
+    await queryCache.invalidateQueries({ active: true });
+  },
+});
+
+const useGraceDayForHabit = (habit: Habit) => {
+  if (!useGraceDay()) return;
+  saveGraceDay(habit);
+};
+
+const visibleHabits = computed(() => (isMyProfile.value ? myHabits.value || [] : habits.value || []));
+const completedToday = computed(() =>
+  visibleHabits.value.filter(habit => habit.completeDays?.some(day => isSameDay(parseISO(day), today))).length,
+);
+
 const emptyHabits = computed(() => habits.value?.length === 0);
 const emptyMyHabits = computed(() => myHabits.value?.length === 0);
 const pageTitle = computed(() => (user.value?.login && user.value?.name ? `${user.value.name} (@${user.value.login}) · Habits and Todos` : 'Page Not Found · Habit'));
@@ -29,11 +61,28 @@ useSeoMeta({
 <template>
   <Card v-if="user">
     <div class="relative z-10">
-      <ProfileHeader :user="user" />
+      <ProfileHeader :user="user" :habit-count="visibleHabits.length" :isPremium="isPremium" />
+      <template v-if="isMyProfile">
+        <FreemiumPanel
+          :total-habits="visibleHabits.length"
+          :completed-today="completedToday"
+          :is-premium="isPremium"
+          :calm-mode="calmMode"
+          :grace-left="graceDaysLeft"
+          :max-grace="maxGraceDays"
+          :on-upgrade="togglePremium"
+          :on-toggle-calm="toggleCalmMode" />
+        <InsightsPanel :habits="visibleHabits" :calm-mode="calmMode" />
+      </template>
       <template v-if="!user.userView && !isMyProfile"><PrivateAccount :user="user" /></template>
       <template v-else>
         <div class="scrollable-card max-h-[calc(100vh-18.875rem)] overflow-y-auto">
-          <HabitCard v-for="habit in isMyProfile ? myHabits : habits" :key="habit.id" :habit="habit" :isMyProfile="isMyProfile" />
+          <HabitCard
+            v-for="habit in isMyProfile ? myHabits : habits"
+            :key="habit.id"
+            :habit="habit"
+            :isMyProfile="isMyProfile"
+            :calmMode="calmMode" />
         </div>
         <EmptyHabits v-if="isMyProfile ? emptyMyHabits : emptyHabits" :isMyProfile="isMyProfile" />
       </template>
