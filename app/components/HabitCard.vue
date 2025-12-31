@@ -3,11 +3,17 @@ import { marked } from 'marked';
 import { isSameDay, parseISO, format } from 'date-fns';
 const queryCache = useQueryCache();
 
-defineProps<{ habit: Habit; isMyProfile: Boolean }>();
+const props = defineProps<{ habit: Habit; isMyProfile: Boolean; calmMode?: boolean }>();
 
 const renderMarkdown = (text: string) => marked(text);
 
 const getCompletionRate = (habit: Habit) => Math.round((habit.completeDays.length / 40) * 100);
+
+const calmMessage = computed(() =>
+  props.calmMode
+    ? 'You are showing up. Keep the pace that feels kind to you.'
+    : 'Celebrate the small wins and keep moving forward.',
+);
 
 const openHabitModal = ref(false);
 
@@ -102,29 +108,32 @@ const { mutate: toggleTodayCompletion } = useMutation({
     :ui="{ container: 'items-center', background: '', shadow: '', overlay: { base: 'backdrop-blur-2xl', background: 'bg-white/5 dark:bg-black/60' } }">
     <div class="flex flex-col gap-4">
       <ContentBox class="flex flex-col gap-2.5 bg-white/10 p-2.5 dark:bg-neutral-400/5">
-        <div class="flex w-full items-center justify-between gap-2.5 px-0.5 text-white/25 dark:text-white/15">
-          <div class="text-xs">
-            Completion Rate:
-            <strong>{{ getCompletionRate(habit) }}%</strong>
+        <template v-if="!calmMode">
+          <div class="flex w-full items-center justify-between gap-2.5 px-0.5 text-white/25 dark:text-white/15">
+            <div class="text-xs">
+              Completion Rate:
+              <strong>{{ getCompletionRate(habit) }}%</strong>
+            </div>
+            <UProgress
+              :value="getCompletionRate(habit)"
+              size="xs"
+              :ui="{
+                wrapper: 'flex-1',
+                progress: {
+                  color: 'text-white/25 dark:text-white/15',
+                  track:
+                    '[&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-bar]:dark:bg-white/5 [@supports(selector(&::-moz-progress-bar))]:bg-white/10 [@supports(selector(&::-moz-progress-bar))]:dark:bg-white/5',
+                },
+              }" />
+            <div class="text-xs">
+              Today:
+              <strong>
+                {{ isTodayCompleted(habit) ? 'Completed' : 'Pending' }}
+              </strong>
+            </div>
           </div>
-          <UProgress
-            :value="getCompletionRate(habit)"
-            size="xs"
-            :ui="{
-              wrapper: 'flex-1',
-              progress: {
-                color: 'text-white/25 dark:text-white/15',
-                track:
-                  '[&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-bar]:dark:bg-white/5 [@supports(selector(&::-moz-progress-bar))]:bg-white/10 [@supports(selector(&::-moz-progress-bar))]:dark:bg-white/5',
-              },
-            }" />
-          <div class="text-xs">
-            Today:
-            <strong>
-              {{ isTodayCompleted(habit) ? 'Completed' : 'Pending' }}
-            </strong>
-          </div>
-        </div>
+        </template>
+        <div v-else class="rounded-2xl bg-black/20 p-3 text-sm text-white/80">{{ calmMessage }}</div>
         <HabitHeatmap :habit="habit" :habitDays="343" />
       </ContentBox>
       <div class="flex flex-col gap-4 px-3 text-white">

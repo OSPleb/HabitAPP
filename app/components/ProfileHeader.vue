@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const { loggedIn, session } = useUserSession();
 const createHabitModal = ref(false);
-defineProps<{ user: User }>();
+const props = defineProps<{ user: User; habitCount?: number; isPremium?: boolean }>();
 const isOwnProfile = computed(() => session.value.user?.login === useRoute().params.user);
 </script>
 
@@ -30,7 +30,7 @@ const isOwnProfile = computed(() => session.value.user?.login === useRoute().par
     <UModal
       v-model="createHabitModal"
       :ui="{ container: 'items-center', width: 'w-96', background: '', shadow: '', overlay: { base: 'backdrop-blur-2xl', background: 'bg-white/5 dark:bg-black/60' } }">
-      <HabitForm @habitAdded="createHabitModal = false" />
+      <HabitForm :isPremium="isPremium" :habitsCount="habitCount" @habitAdded="createHabitModal = false" />
     </UModal>
   </div>
 </template>
